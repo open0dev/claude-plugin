@@ -1,0 +1,19 @@
+{
+  "name": "open0",
+  "owner": {
+    "name": "open0dev",
+    "url": "https://github.com/open0dev"
+  },
+  "metadata": {
+    "description": "Open0 for Claude: see and use your Mac with your say-so."
+  },
+  "plugins": [
+    {
+      "name": "open0",
+      "source": "./",
+      "description": "Let Claude see your Mac and, if you allow it, click, type and scroll, through the Open0 app on the same Mac.",
+      "category": "productivity",
+      "homepage": "https://open0.dev"
+    }
+  ]
+}

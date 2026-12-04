@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "open0": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/open0-relay"
+    }
+  }
+}

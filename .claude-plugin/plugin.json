@@ -1,0 +1,16 @@
+{
+  "name": "open0",
+  "displayName": "Open0",
+  "version": "0.1.0",
+  "description": "Let Claude see your Mac and, if you allow it, click, type and scroll, through the Open0 app on the same Mac. You approve each app, see when Claude is in control, can stop it at once, and every action is logged.",
+  "author": {
+    "name": "open0dev",
+    "url": "https://github.com/open0dev"
+  },
+  "homepage": "https://open0.dev",
+  "repository": "https://github.com/open0dev/claude-plugin",
+  "license": "Apache-2.0",
+  "keywords": ["mac", "macos", "screenshot", "computer-use", "screen", "automation", "accessibility"],
+  "privacyPolicyUrl": "https://open0.dev/privacy",
+  "supportUrl": "https://open0.dev/support"
+}

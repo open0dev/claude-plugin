@@ -1,0 +1,5 @@
+.DS_Store
+relay/.build/
+relay/.swiftpm/
+relay/build/
+relay/.signing.local
