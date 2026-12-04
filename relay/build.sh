@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# Builds bin/open0-relay: universal (arm64 + x86_64), optimized, stripped, < 256 KiB, then signs it.
+# Builds relay/open0-relay: universal (arm64 + x86_64), optimized, stripped, < 256 KiB, then signs it.
 #
 #   relay/build.sh             build and sign (Developer ID if configured, otherwise ad-hoc)
 #   relay/build.sh --unsigned  build into relay/build/ only, ad-hoc signed, for comparing with the committed binary
@@ -12,7 +12,6 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-root="$(dirname "$here")"
 limit=$((256 * 1024))
 min_macos=14.0
 unsigned=0
@@ -79,7 +78,7 @@ if [[ "$signed" == "Developer ID" && -n "${OPEN0_NOTARY_PROFILE:-}" ]]; then
     signed="$signed, notarized"     # a bare Mach-O can't be stapled; Gatekeeper checks the ticket online
 fi
 
-mkdir -p "$root/bin"
-cp "$out" "$root/bin/open0-relay"
-xcrun swiftc --version 2>/dev/null | head -1 > "$root/bin/open0-relay.toolchain"
-echo "wrote bin/open0-relay ($signed)"
+
+cp "$out" "$here/open0-relay"
+xcrun swiftc --version 2>/dev/null | head -1 > "$here/open0-relay.toolchain"
+echo "wrote relay/open0-relay ($signed)"

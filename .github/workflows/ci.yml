@@ -20,16 +20,16 @@ jobs:
 
       - name: Committed binary is under 256 KiB and universal
         run: |
-          size=$(stat -f %z bin/open0-relay)
-          echo "bin/open0-relay: $size bytes"
+          size=$(stat -f %z relay/open0-relay)
+          echo "relay/open0-relay: $size bytes"
           test "$size" -lt 262144
-          test "$(lipo -archs bin/open0-relay)" = "x86_64 arm64"
+          test "$(lipo -archs relay/open0-relay)" = "x86_64 arm64"
 
       - name: Committed binary matches the source
         run: |
           have="$(xcrun swiftc --version 2>/dev/null | head -1)"
-          want="$(cat bin/open0-relay.toolchain)"
-          cp bin/open0-relay /tmp/committed && codesign --remove-signature /tmp/committed
+          want="$(cat relay/open0-relay.toolchain)"
+          cp relay/open0-relay /tmp/committed && codesign --remove-signature /tmp/committed
           cp relay/build/open0-relay /tmp/fresh && codesign --remove-signature /tmp/fresh
           if [ "$have" = "$want" ]; then
             cmp /tmp/committed /tmp/fresh
@@ -42,7 +42,7 @@ jobs:
       - name: Relay answers when Open0 isn't running
         run: |
           home=$(mktemp -d)
-          for bin in bin/open0-relay relay/build/open0-relay; do
+          for bin in relay/open0-relay relay/build/open0-relay; do
             out=$(printf '%s\n' '{"jsonrpc":"2.0","id":7,"method":"initialize","params":{}}' \
                   '{"jsonrpc":"2.0","method":"notifications/initialized"}' | HOME="$home" "$bin" 2>/dev/null)
             echo "$out"
@@ -63,7 +63,7 @@ jobs:
               data+=b
           c.sendall(b"echo:"+data); c.close()' "$home/Library/Application Support/Porthole/ai.sock" &
           sleep 1
-          out=$(printf 'ping\n' | HOME="$home" bin/open0-relay)
+          out=$(printf 'ping\n' | HOME="$home" relay/open0-relay)
           wait
           test "$out" = "echo:ping"
 

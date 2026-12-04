@@ -18,7 +18,7 @@ are off-limits. Requires the free Open0 app for macOS 14+ ([open0.dev](https://o
 
 ## What it runs
 
-Only `bin/open0-relay`, a small compiled helper (about 100 KB, universal, source in [`relay/`](relay)). It connects
+Only `relay/open0-relay`, a small compiled helper (about 100 KB, universal, source in [`relay/`](relay)). It connects
 to the Open0 app's socket at `~/Library/Application Support/Porthole/ai.sock` (readable only by you) and copies bytes
 between Claude and the app. It doesn't understand or change what passes through. The tools, the limits and your
 consent all live in the Open0 app, which holds the macOS Screen Recording and Accessibility permissions, so Claude
@@ -82,15 +82,15 @@ The plugin has its own version in `.claude-plugin/plugin.json`, raised on every 
 since the tools live in the app.
 
 To rebuild the relay: `relay/build.sh`. It compiles `relay/Sources/open0-relay/main.swift` for arm64 and x86_64 with
-`swiftc`, strips it, checks it is under 256 KiB, signs it and writes `bin/open0-relay` plus the toolchain it used
-(`bin/open0-relay.toolchain`). Signing settings come from the environment or the gitignored `relay/.signing.local`:
+`swiftc`, strips it, checks it is under 256 KiB, signs it and writes `relay/open0-relay` plus the toolchain it used
+(`relay/open0-relay.toolchain`). Signing settings come from the environment or the gitignored `relay/.signing.local`:
 `OPEN0_SIGN_IDENTITY` or `OPEN0_TEAM_ID` (Developer ID Application), and `OPEN0_NOTARY_PROFILE` to notarize.
 
-CI rebuilds the relay from source on every push. With the same toolchain as `bin/open0-relay.toolchain`, it checks that
+CI rebuilds the relay from source on every push. With the same toolchain as `relay/open0-relay.toolchain`, it checks that
 the code matches the committed binary byte for byte (ignoring the signature); otherwise it checks that it builds,
 runs and stays under the size limit.
 
-**Current state (0.1.0):** `bin/open0-relay` is **ad-hoc signed, not Developer ID signed or notarized**, because no
+**Current state (0.1.0):** `relay/open0-relay` is **ad-hoc signed, not Developer ID signed or notarized**, because no
 Developer ID Application certificate was available when it was built. Before submitting to the directory, rebuild with
 a Developer ID identity and a notary profile. A `git clone` doesn't quarantine files, so an ad-hoc signed relay still
 runs for people who install through `/plugin`.
