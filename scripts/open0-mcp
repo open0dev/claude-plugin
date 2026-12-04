@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# What Claude starts for the Open0 plugin. It ships no binary of its own: it runs the relay inside the
+# direct-download Open0.app (`open0-host mcp`), which is signed and notarized with each Open0 release.
+# The relay pipes stdio to the Open0 app's local socket; the tools, limits and consent all live in the app.
+#
+# OPEN0_APP may point at another copy of Open0.app (for testing a development build).
+
+site="https://open0.dev"
+
+app=""
+for candidate in "${OPEN0_APP:-}" /Applications/Open0.app "$HOME/Applications/Open0.app"; do
+    if [ -n "$candidate" ] && [ -d "$candidate" ]; then app="$candidate"; break; fi
+done
+
+if [ -n "$app" ] && [ -x "$app/Contents/MacOS/open0-host" ]; then
+    exec "$app/Contents/MacOS/open0-host" mcp
+fi
+
+if [ -z "$app" ]; then
+    message="Open0 isn't installed on this Mac. Install Open0 0.5 or later from $site, then turn on Open0 › Settings › AI."
+elif [ -e "$app/Contents/_MASReceipt" ]; then
+    message="The Mac App Store version of Open0 can't be used by AI apps. Install the direct download of Open0 0.5 or later from $site, then turn on Open0 › Settings › AI."
+else
+    message="This copy of Open0 is too old for AI apps. Update to Open0 0.5 or later from $site, then turn on Open0 › Settings › AI."
+fi
+
+# Answer every request with that message, so Claude can show it. The message has no quotes or backslashes.
+echo "$message" >&2
+while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in *'"method"'*) ;; *) continue ;; esac
+    id=$(printf '%s\n' "$line" | sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*("([^"\\]|\\.)*"|-?[0-9]+).*/\1/p')
+    [ -n "$id" ] || continue
+    printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"%s"}}\n' "$id" "$message"
+done
+exit 0

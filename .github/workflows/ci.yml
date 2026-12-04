@@ -10,63 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  relay:
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Build the relay from source
-        run: relay/build.sh --unsigned
-
-      - name: Committed binary is under 256 KiB and universal
-        run: |
-          size=$(stat -f %z relay/open0-relay)
-          echo "relay/open0-relay: $size bytes"
-          test "$size" -lt 262144
-          test "$(lipo -archs relay/open0-relay)" = "x86_64 arm64"
-
-      - name: Committed binary matches the source
-        run: |
-          have="$(xcrun swiftc --version 2>/dev/null | head -1)"
-          want="$(cat relay/open0-relay.toolchain)"
-          cp relay/open0-relay /tmp/committed && codesign --remove-signature /tmp/committed
-          cp relay/build/open0-relay /tmp/fresh && codesign --remove-signature /tmp/fresh
-          if [ "$have" = "$want" ]; then
-            cmp /tmp/committed /tmp/fresh
-            echo "Identical to a fresh build with $have"
-          else
-            echo "::notice::Toolchain differs (committed: $want; here: $have), so only the build is checked."
-            cmp /tmp/committed /tmp/fresh || true
-          fi
-
-      - name: Relay answers when Open0 isn't running
-        run: |
-          home=$(mktemp -d)
-          for bin in relay/open0-relay relay/build/open0-relay; do
-            out=$(printf '%s\n' '{"jsonrpc":"2.0","id":7,"method":"initialize","params":{}}' \
-                  '{"jsonrpc":"2.0","method":"notifications/initialized"}' | HOME="$home" "$bin" 2>/dev/null)
-            echo "$out"
-            test "$(echo "$out" | wc -l | tr -d ' ')" = 1
-            echo "$out" | python3 -c 'import json,sys; m=json.load(sys.stdin); assert m["id"]==7 and m["error"]["code"]==-32000 and "open0.dev" in m["error"]["message"]'
-          done
-
-      - name: Relay pipes bytes both ways
-        run: |
-          home=/tmp/o0ci; mkdir -p "$home/Library/Application Support/Porthole"
-          python3 -c '
-          import socket,sys
-          s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(1)
-          c,_=s.accept(); data=b""
-          while True:
-              b=c.recv(65536)
-              if not b: break
-              data+=b
-          c.sendall(b"echo:"+data); c.close()' "$home/Library/Application Support/Porthole/ai.sock" &
-          sleep 1
-          out=$(printf 'ping\n' | HOME="$home" relay/open0-relay)
-          wait
-          test "$out" = "echo:ping"
-
   plugin:
     runs-on: ubuntu-latest
     steps:
@@ -77,9 +20,45 @@ jobs:
 
       - name: Every source file has an SPDX header
         run: |
-          missing=$(git ls-files '*.swift' '*.sh' '*.md' '*.yml' | while read -r f; do
+          missing=$(git ls-files '*.md' '*.yml' scripts | while read -r f; do
             head -8 "$f" | grep -q 'SPDX-License-Identifier: Apache-2.0' || echo "$f"; done)
           if [ -n "$missing" ]; then echo "Missing SPDX header: $missing"; exit 1; fi
+
+      - name: The plugin ships no binaries
+        run: |
+          found=$(git ls-files | while read -r f; do
+            case "$(file -b "$f")" in *ELF*|*Mach-O*) echo "$f";; esac; done)
+          if [ -n "$found" ]; then echo "Binary files: $found"; exit 1; fi
+
+      - name: ShellCheck
+        run: shellcheck scripts/open0-mcp
+
+      - name: Launcher answers for every kind of Open0
+        run: |
+          fake=$(mktemp -d)
+          mkdir -p "$fake/home" "$fake/old/Open0.app/Contents/MacOS" "$fake/mas/Open0.app/Contents/MacOS" \
+                   "$fake/new/Open0.app/Contents/MacOS"
+          touch "$fake/mas/Open0.app/Contents/_MASReceipt"
+          printf '#!/bin/sh\necho "relay $1"\n' > "$fake/new/Open0.app/Contents/MacOS/open0-host"
+          chmod +x "$fake/new/Open0.app/Contents/MacOS/open0-host"
+          req='{"jsonrpc":"2.0","id":7,"method":"initialize","params":{"clientInfo":{"name":"ci"}}}
+          {"jsonrpc":"2.0","method":"notifications/initialized"}
+          {"jsonrpc":"2.0","id":"a\"b","method":"tools/list"}'
+          check() {   # $1 = OPEN0_APP, $2 = text the message must contain
+            out=$(printf '%s\n' "$req" | HOME="$fake/home" OPEN0_APP="$1" scripts/open0-mcp 2>/dev/null)
+            echo "$out"
+            printf '%s\n' "$out" | python3 -c '
+          import json, sys
+          replies = [json.loads(l) for l in sys.stdin]
+          assert [r["id"] for r in replies] == [7, "a\"b"], replies
+          for r in replies:
+              assert r["error"]["code"] == -32000 and sys.argv[1] in r["error"]["message"], r
+          ' "$2"
+          }
+          check "" "isn't installed"
+          check "$fake/old/Open0.app" "too old"
+          check "$fake/mas/Open0.app" "Mac App Store"
+          test "$(HOME="$fake/home" OPEN0_APP="$fake/new/Open0.app" scripts/open0-mcp </dev/null)" = "relay mcp"
 
       - name: claude plugin validate
         run: |

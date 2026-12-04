@@ -1,7 +1,7 @@
 {
   "name": "open0",
   "displayName": "Open0",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Let Claude see your Mac and, if you allow it, click, type and scroll, through the Open0 app on the same Mac. You approve each app, see when Claude is in control, can stop it at once, and every action is logged.",
   "author": {
     "name": "open0dev",

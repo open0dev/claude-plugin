@@ -18,14 +18,16 @@ are off-limits. Requires the free Open0 app for macOS 14+ ([open0.dev](https://o
 
 ## What it runs
 
-Only `relay/open0-relay`, a small compiled helper (about 100 KB, universal, source in [`relay/`](relay)). It connects
-to the Open0 app's socket at `~/Library/Application Support/Porthole/ai.sock` (readable only by you) and copies bytes
-between Claude and the app. It doesn't understand or change what passes through. The tools, the limits and your
-consent all live in the Open0 app, which holds the macOS Screen Recording and Accessibility permissions, so Claude
-never needs them itself.
+Only `scripts/open0-mcp`, a short shell script you can read in full. The plugin ships no binary. The script finds
+Open0.app in `/Applications` or `~/Applications` and runs the relay inside it,
+`Open0.app/Contents/MacOS/open0-host mcp`, which is signed and notarized with each Open0 release. The relay connects to the Open0 app's socket at
+`~/Library/Application Support/Porthole/ai.sock` (readable only by you) and copies bytes between Claude and the app.
+It doesn't understand or change what passes through. The tools, the limits and your consent all live in the Open0
+app, which holds the macOS Screen Recording and Accessibility permissions, so Claude never needs them itself.
 
-No hooks, no commands, no network access. If Open0 isn't running, the relay answers with an error saying how to set
-it up.
+No hooks, no commands, no network access. If Open0 is missing, too old, or the Mac App Store version (which can't
+host AI apps), the script answers with an error that says what to install from open0.dev. If Open0 is installed but
+not running, or Settings › AI is off, the relay says so.
 
 ## What it sends
 
@@ -63,7 +65,7 @@ be undone.
    `claude plugin install open0@open0`.
 4. The first time Claude uses a tool, Open0 asks you on the Mac whether to allow it.
 
-Without the plugin, any local MCP client can use the relay built into the app:
+Without the plugin, any local MCP client can use the same relay directly:
 `claude mcp add open0 -- /Applications/Open0.app/Contents/MacOS/open0-host mcp`.
 
 ## Try it
@@ -78,22 +80,11 @@ set up.
 
 ## Release
 
-The plugin has its own version in `.claude-plugin/plugin.json`, raised on every change. The relay rarely changes,
-since the tools live in the app.
+The plugin has its own version in `.claude-plugin/plugin.json`, raised on every change. It rarely needs one: the
+tools and the relay ship with the Open0 app, so they update with the app.
 
-To rebuild the relay: `relay/build.sh`. It compiles `relay/Sources/open0-relay/main.swift` for arm64 and x86_64 with
-`swiftc`, strips it, checks it is under 256 KiB, signs it and writes `relay/open0-relay` plus the toolchain it used
-(`relay/open0-relay.toolchain`). Signing settings come from the environment or the gitignored `relay/.signing.local`:
-`OPEN0_SIGN_IDENTITY` or `OPEN0_TEAM_ID` (Developer ID Application), and `OPEN0_NOTARY_PROFILE` to notarize.
-
-CI rebuilds the relay from source on every push. With the same toolchain as `relay/open0-relay.toolchain`, it checks that
-the code matches the committed binary byte for byte (ignoring the signature); otherwise it checks that it builds,
-runs and stays under the size limit.
-
-**Current state (0.1.0):** `relay/open0-relay` is **ad-hoc signed, not Developer ID signed or notarized**, because no
-Developer ID Application certificate was available when it was built. Before submitting to the directory, rebuild with
-a Developer ID identity and a notary profile. A `git clone` doesn't quarantine files, so an ad-hoc signed relay still
-runs for people who install through `/plugin`.
+CI runs ShellCheck on `scripts/open0-mcp`, tests its answers with a fake Open0.app (missing, too old, App Store,
+current), checks the JSON files and SPDX headers, and runs `claude plugin validate`.
 
 ## License
 
